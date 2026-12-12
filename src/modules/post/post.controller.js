@@ -1,49 +1,40 @@
-const express = require("express");
-const authMiddleware = require("../middlewares/auth");
-const postUpload = require("../config/multer-upload");
 const path = require("path");
 const fs = require("fs/promises");
-const Post = require("../models/posts");
-const User = require("../models/users");
-const router = express.Router();
+const Post = require("./post.model");
+const User = require("../user/user.model");
 
-router.post(
-  "/",
-  authMiddleware,
-  postUpload.array("media", 10),
-  async (req, res) => {
-    if (!req.files || req.files.length === 0) {
-      return res
-        .status(400)
-        .json({ message: "At least one media file is required!" });
-    }
-
-    const { caption, tags, location } = req.body;
-
-    const media = req.files.map((file) => {
-      return {
-        name: file.filename,
-        mediaType: file.mimetype.startsWith("image") ? "image" : "video",
-      };
-    });
-
-    const newPost = new Post({
-      user: req.user._id,
-      caption,
-      tags,
-      location,
-      media,
-    });
-
-    await newPost.save();
-
+const createPost = async (req, res) => {
+  if (!req.files || req.files.length === 0) {
     return res
-      .status(201)
-      .json({ message: "Post uploaded successfully!", post: newPost });
-  },
-);
+      .status(400)
+      .json({ message: "At least one media file is required!" });
+  }
 
-router.get("/myposts", authMiddleware, async (req, res) => {
+  const { caption, tags, location } = req.body;
+
+  const media = req.files.map((file) => {
+    return {
+      name: file.filename,
+      mediaType: file.mimetype.startsWith("image") ? "image" : "video",
+    };
+  });
+
+  const newPost = new Post({
+    user: req.user._id,
+    caption,
+    tags,
+    location,
+    media,
+  });
+
+  await newPost.save();
+
+  return res
+    .status(201)
+    .json({ message: "Post uploaded successfully!", post: newPost });
+};
+
+const getMyPosts = async (req, res) => {
   let { page = 1, limit = 10 } = req.query;
 
   page = parseInt(page);
@@ -63,9 +54,9 @@ router.get("/myposts", authMiddleware, async (req, res) => {
   const hasNextPage = posts.length === limit ? true : false;
 
   return res.json({ posts, page, limit, hasNextPage });
-});
+};
 
-router.get("/following", authMiddleware, async (req, res) => {
+const getFollowingposts = async (req, res) => {
   let { page = 1, limit = 10, cursor } = req.query;
   page = parseInt(page);
   limit = parseInt(limit);
@@ -92,9 +83,9 @@ router.get("/following", authMiddleware, async (req, res) => {
   const hasNextPage = posts.length === limit ? true : false;
 
   res.json({ posts, nextCursor, hasNextPage });
-});
+};
 
-router.delete("/:postId", authMiddleware, async (req, res) => {
+const deletePost = async (req, res) => {
   const postId = req.params.postId;
   const userId = req.user._id;
 
@@ -124,9 +115,9 @@ router.delete("/:postId", authMiddleware, async (req, res) => {
   await post.deleteOne();
 
   return res.json({ message: "Post deleted successfully!" });
-});
+};
 
-router.patch("/:postId/like", authMiddleware, async (req, res) => {
+const likeDislikePost = async (req, res) => {
   const postId = req.params.postId;
   const userId = req.user._id;
 
@@ -149,9 +140,9 @@ router.patch("/:postId/like", authMiddleware, async (req, res) => {
     message: alreadyLiked ? "Post unliked" : "Post liked",
     likes: updatedPost.likes.length,
   });
-});
+};
 
-router.post("/:postId/comments", authMiddleware, async (req, res) => {
+const addComment = async (req, res) => {
   const postId = req.params.postId;
   const userId = req.user._id;
   const { text } = req.body;
@@ -179,70 +170,71 @@ router.post("/:postId/comments", authMiddleware, async (req, res) => {
     message: "Comment added successfully!",
     comment: post.comments[post.comments.length - 1],
   });
-});
+};
 
-router.post(
-  "/:postId/comments/:commentId/replies",
-  authMiddleware,
-  async (req, res) => {
-    const { postId, commentId } = req.params;
-    const userId = req.user._id;
-    const { text } = req.body;
+const addCommentReply = async (req, res) => {
+  const { postId, commentId } = req.params;
+  const userId = req.user._id;
+  const { text } = req.body;
 
-    if (!text) {
-      res.status(400).json({ message: "Comment text is required!" });
-    }
+  if (!text) {
+    res.status(400).json({ message: "Comment text is required!" });
+  }
 
-    const newReply = {
-      user: userId,
-      text: text,
-    };
+  const newReply = {
+    user: userId,
+    text: text,
+  };
 
-    const post = await Post.findOneAndUpdate(
-      { _id: postId, "comments._id": commentId },
-      { $push: { "comments.$.replies": newReply } },
-      { returnDocument: "after" },
-    );
+  const post = await Post.findOneAndUpdate(
+    { _id: postId, "comments._id": commentId },
+    { $push: { "comments.$.replies": newReply } },
+    { returnDocument: "after" },
+  );
 
-    const comment = post.comments.id(commentId); // .id() is a method of mongoose
+  const comment = post.comments.id(commentId); // .id() is a method of mongoose
 
-    return res.status(201).json({
-      message: "Reply added successfully!",
-      reply: comment.replies[comment.replies.length - 1],
-    });
-  },
-);
+  return res.status(201).json({
+    message: "Reply added successfully!",
+    reply: comment.replies[comment.replies.length - 1],
+  });
+};
 
-router.delete(
-  "/:postId/comments/:commentId",
-  authMiddleware,
-  async (req, res) => {
-    const { postId, commentId } = req.params;
-    const userId = req.user._id;
+const deleteComment = async (req, res) => {
+  const { postId, commentId } = req.params;
+  const userId = req.user._id;
 
-    const post = await Post.findOneAndUpdate(
-      {
-        _id: postId,
-        $or: [
-          { user: userId },
-          { "comments._id": commentId, "comments.user": userId },
-        ],
-      },
-      { $pull: { comments: { _id: commentId } } },
-      { returnDocument: "after" },
-    );
+  const post = await Post.findOneAndUpdate(
+    {
+      _id: postId,
+      $or: [
+        { user: userId },
+        { "comments._id": commentId, "comments.user": userId },
+      ],
+    },
+    { $pull: { comments: { _id: commentId } } },
+    { returnDocument: "after" },
+  );
 
-    if (!post) {
-      return res
-        .status(403)
-        .json({ message: "Unauthorized or Post/comment not found!" });
-    }
+  if (!post) {
+    return res
+      .status(403)
+      .json({ message: "Unauthorized or Post/comment not found!" });
+  }
 
-    return res.status(200).json({
-      message: "Comment deleted successfully!",
-      comments: post.comments,
-    });
-  },
-);
+  return res.status(200).json({
+    message: "Comment deleted successfully!",
+    comments: post.comments,
+  });
+};
 
-module.exports = router;
+module.exports = {
+  createPost,
+  getMyPosts,
+  getFollowingposts,
+  deletePost,
+  likeDislikePost,
+  addComment,
+  addCommentReply,
+  deleteComment,
+};

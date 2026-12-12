@@ -3,9 +3,9 @@ const express = require("express");
 const cookieParser = require("cookie-parser");
 
 const logger = require("../config/logger");
-const userRoutes = require("../routes/users");
-const postRoutes = require("../routes/posts");
-const chatRoutes = require("../routes/chats");
+const userRoutes = require("../modules/user/user.routes");
+const postRoutes = require("../modules/post/posts.routes");
+const chatRoutes = require("../modules/chat/chat.routes");
 
 module.exports = function (app) {
   app.use(cors());

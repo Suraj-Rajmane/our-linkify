@@ -1,10 +1,7 @@
-const authMiddleware = require("../middlewares/auth");
-const Chat = require("../models/chats");
-const Message = require("../models/messages");
+const Chat = require("./chat.model");
+const Message = require("../message/message.model");
 
-const router = require("express").Router();
-
-router.get("/", authMiddleware, async (req, res) => {
+const getChats = async (req, res) => {
   const userId = req.user._id;
   const chats = await Chat.find({ participants: userId })
     .populate("participants", "_id username")
@@ -19,9 +16,9 @@ router.get("/", authMiddleware, async (req, res) => {
     .sort({ updatedAt: -1 });
 
   return res.json({ chats });
-});
+};
 
-router.get("/:chatId/messages", authMiddleware, async (req, res) => {
+const getChatMessages = async (req, res) => {
   const { chatId } = req.params;
 
   let { page = 1, limit = 10 } = req.query;
@@ -39,9 +36,9 @@ router.get("/:chatId/messages", authMiddleware, async (req, res) => {
   const hasPreviousMessages = messages.length === limit ? true : false;
 
   res.json({ messages, hasPreviousMessages, page, limit });
-});
+};
 
-router.post("/createChat", authMiddleware, async (req, res) => {
+const createChat = async (req, res) => {
   const userId = req.user._id;
   const { receiverId } = req.body;
 
@@ -65,9 +62,10 @@ router.post("/createChat", authMiddleware, async (req, res) => {
   }
 
   res.status(201).json(chat);
-});
+};
 
-router.post("/sendMessages", authMiddleware, async (req, res) => {
+// we don't need this function as we have handled this using sockets
+const sendMessages = async (req, res) => {
   const userId = req.user._id;
   const { content, chatId } = req.body;
 
@@ -100,9 +98,9 @@ router.post("/sendMessages", authMiddleware, async (req, res) => {
   );
 
   return res.status(201).json({ newMessage: populateMessage });
-});
+};
 
-router.post("/createGroup", authMiddleware, async (req, res) => {
+const createGroup = async (req, res) => {
   const userId = req.user._id;
   const { participants, groupName } = req.body;
 
@@ -119,6 +117,12 @@ router.post("/createGroup", authMiddleware, async (req, res) => {
   await chat.save();
 
   res.status(201).json(chat);
-});
+};
 
-module.exports = router;
+module.exports = {
+  getChats,
+  getChatMessages,
+  createChat,
+  sendMessages,
+  createGroup,
+};

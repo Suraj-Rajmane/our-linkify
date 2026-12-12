@@ -1,7 +1,7 @@
 const jwt = require("jsonwebtoken");
 
-const Chat = require("../models/chats");
-const Message = require("../models/messages");
+const Chat = require("../modules/chat/chat.model");
+const Message = require("../modules/message/message.model");
 
 module.exports = function (io) {
   const onlineUsers = new Map();
