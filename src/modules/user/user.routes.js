@@ -28,7 +28,7 @@ router.post(
 router.post(
   "/accept-request/:requesterId",
   authMiddleware,
-  acceptFollowRequest,
+  userController.acceptFollowRequest,
 );
 
 router.get(
